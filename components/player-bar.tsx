@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { formatDuration } from "@/lib/format";
 import { Cover } from "./cover";
 import {
@@ -8,14 +9,42 @@ import {
   PauseIcon,
   PlayIcon,
   PrevIcon,
+  RepeatIcon,
+  ShuffleIcon,
   VolumeIcon,
 } from "./icons";
 import { LikeButton } from "./like-button";
 import { usePlayer, usePlayerTime } from "./player-provider";
+import { QueuePanel } from "./queue-panel";
 import { Slider } from "./slider";
 
 const iconBtn =
   "flex size-11 items-center justify-center rounded-full text-muted transition-colors duration-[120ms] hover:text-text disabled:opacity-40 disabled:hover:text-muted";
+
+function ToggleBtn({
+  on,
+  label,
+  onClick,
+  children,
+}: {
+  on: boolean;
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={on}
+      aria-label={label}
+      className={`${iconBtn} relative hidden tab:flex ${on ? "text-text" : ""}`}
+    >
+      {children}
+      {on && <span aria-hidden="true" className="absolute bottom-1.5 size-1 rounded-full bg-text" />}
+    </button>
+  );
+}
 
 export function PlayerBar() {
   const p = usePlayer();
@@ -65,6 +94,9 @@ export function PlayerBar() {
 
       <div className="flex flex-col items-center desk:w-[min(560px,40%)]">
         <div className="flex items-center gap-1">
+          <ToggleBtn on={p.shuffle} label="Shuffle" onClick={p.toggleShuffle}>
+            <ShuffleIcon />
+          </ToggleBtn>
           <button
             onClick={p.prev}
             disabled={!current}
@@ -89,6 +121,19 @@ export function PlayerBar() {
           >
             <NextIcon />
           </button>
+          <ToggleBtn
+            on={p.repeat !== "off"}
+            label={
+              p.repeat === "off"
+                ? "Repeat"
+                : p.repeat === "all"
+                  ? "Repeat all"
+                  : "Repeat one"
+            }
+            onClick={p.cycleRepeat}
+          >
+            <RepeatIcon one={p.repeat === "one"} />
+          </ToggleBtn>
         </div>
 
         <div className="hidden w-full items-center gap-2 text-small text-muted desk:flex">
@@ -106,21 +151,24 @@ export function PlayerBar() {
         </div>
       </div>
 
-      <div className="hidden flex-1 items-center justify-end gap-1 tab:flex">
-        <button
-          onClick={p.toggleMute}
-          aria-label={p.muted ? "Unmute" : "Mute"}
-          className={iconBtn}
-        >
-          {p.muted || p.volume === 0 ? <MuteIcon /> : <VolumeIcon />}
-        </button>
-        <Slider
-          value={p.muted ? 0 : p.volume * 100}
-          max={100}
-          onChange={(v) => p.setVolume(v / 100)}
-          label="Volume"
-          className="hidden max-w-24 desk:block"
-        />
+      <div className="flex flex-1 items-center justify-end gap-1">
+        <QueuePanel />
+        <div className="hidden items-center gap-1 tab:flex">
+          <button
+            onClick={p.toggleMute}
+            aria-label={p.muted ? "Unmute" : "Mute"}
+            className={iconBtn}
+          >
+            {p.muted || p.volume === 0 ? <MuteIcon /> : <VolumeIcon />}
+          </button>
+          <Slider
+            value={p.muted ? 0 : p.volume * 100}
+            max={100}
+            onChange={(v) => p.setVolume(v / 100)}
+            label="Volume"
+            className="hidden max-w-24 desk:block"
+          />
+        </div>
       </div>
     </section>
   );
