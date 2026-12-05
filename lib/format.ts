@@ -10,3 +10,12 @@ export function greeting(date = new Date()) {
   if (h < 18) return "Good afternoon";
   return "Good evening";
 }
+
+export function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-NG", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}

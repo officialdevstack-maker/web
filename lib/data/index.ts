@@ -8,7 +8,7 @@ const artistMap = byId(artists);
 const genreMap = byId(genres);
 const albumMap = byId(albums);
 
-function toView(track: Track): TrackView {
+export function toView(track: Track): TrackView {
   const artist = artistMap.get(track.artistId);
   const genre = genreMap.get(track.genreId);
 
