@@ -1,8 +1,8 @@
 import "server-only";
 import { requireAdmin } from "../auth";
-import type { TrackView } from "../types";
+import type { Track, TrackView } from "../types";
 import { toView } from "./index";
-import { tracks } from "./seed";
+import { albums, artists, genres, tracks } from "./seed";
 
 export const SORT_KEYS = ["title", "artist", "genre", "status", "released", "plays"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
@@ -73,4 +73,121 @@ export async function listAdminTracks(query: AdminTrackQuery) {
     dir,
     hasAnyTracks: tracks.length > 0,
   };
+}
+
+export type TrackInput = {
+  id?: string;
+  title: string;
+  artistId: string;
+  albumId: string;
+  genreId: string;
+  releaseDate: string;
+  rightsNotes: string;
+  audioUrl: string;
+  coverUrl: string;
+  durationSec: number;
+};
+
+export type TrackField =
+  | "title"
+  | "artistId"
+  | "albumId"
+  | "genreId"
+  | "releaseDate"
+  | "audio"
+  | "cover";
+
+export type SaveIntent = "draft" | "publish" | "save";
+
+const FILE_URL = /^\/(uploads|audio)\/[\w.-]+$/;
+
+export async function getFormOptions() {
+  await requireAdmin();
+  return { artists, albums, genres };
+}
+
+export async function getAdminTrack(id: string): Promise<Track | null> {
+  await requireAdmin();
+  return tracks.find((t) => t.id === id) ?? null;
+}
+
+export async function saveTrack(input: TrackInput, intent: SaveIntent) {
+  await requireAdmin();
+
+  const existing = input.id ? tracks.find((t) => t.id === input.id) : undefined;
+  if (input.id && !existing) {
+    return { ok: false, errors: {}, message: "That track no longer exists." } as const;
+  }
+
+  const status =
+    intent === "publish"
+      ? "published"
+      : intent === "draft"
+        ? "draft"
+        : (existing?.status ?? "draft");
+
+  const errors: Partial<Record<TrackField, string>> = {};
+
+  if (!input.title) errors.title = "Enter a title.";
+  else if (input.title.length > 120) errors.title = "Keep the title under 120 characters.";
+
+  if (!artists.some((a) => a.id === input.artistId)) errors.artistId = "Choose an artist.";
+  if (!genres.some((g) => g.id === input.genreId)) errors.genreId = "Choose a genre.";
+
+  if (input.albumId) {
+    const album = albums.find((a) => a.id === input.albumId);
+    if (!album || album.artistId !== input.artistId) {
+      errors.albumId = "Choose an album by this artist, or leave it empty.";
+    }
+  }
+
+  const d = new Date(`${input.releaseDate}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.releaseDate) || Number.isNaN(d.getTime())) {
+    errors.releaseDate = "Enter a release date.";
+  }
+
+  if (input.audioUrl && !FILE_URL.test(input.audioUrl)) errors.audio = "Upload the audio file again.";
+  else if (status === "published" && !input.audioUrl) {
+    errors.audio = "Upload an audio file before publishing.";
+  }
+  if (input.coverUrl && !FILE_URL.test(input.coverUrl)) errors.cover = "Upload the cover again.";
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors, message: "Fix the highlighted fields and try again." } as const;
+  }
+
+  const fields = {
+    title: input.title,
+    artistId: input.artistId,
+    albumId: input.albumId || null,
+    genreId: input.genreId,
+    releaseDate: input.releaseDate,
+    rightsNotes: input.rightsNotes.slice(0, 500),
+    audioUrl: input.audioUrl,
+    coverUrl: input.coverUrl || null,
+    durationSec: Math.max(0, Math.round(input.durationSec)),
+    status,
+  } as const;
+
+  if (existing) {
+    const wasPublished = existing.status === "published";
+    Object.assign(existing, fields);
+    return { ok: true, track: existing, created: false, wasPublished } as const;
+  }
+
+  const track: Track = {
+    id: `t${Date.now().toString(36)}`,
+    plays: 0,
+    ...fields,
+  };
+  tracks.push(track);
+  return { ok: true, track, created: true, wasPublished: false } as const;
+}
+
+export async function removeTrack(id: string) {
+  await requireAdmin();
+  const i = tracks.findIndex((t) => t.id === id);
+  if (i < 0) return null;
+  const [removed] = tracks.splice(i, 1);
+  return removed;
 }

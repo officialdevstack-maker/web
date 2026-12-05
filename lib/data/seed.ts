@@ -112,6 +112,7 @@ export const tracks: Track[] = rows.map(
     coverUrl: null,
     durationSec,
     releaseDate: "2026-11-15",
+    rightsNotes: "",
     status: id === "t20" ? "draft" : "published",
     plays,
   }),

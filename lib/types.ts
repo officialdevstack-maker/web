@@ -32,6 +32,7 @@ export type Track = {
   coverUrl: string | null;
   durationSec: number;
   releaseDate: string;
+  rightsNotes: string;
   status: TrackStatus;
   plays: number;
 };
