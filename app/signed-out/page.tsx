@@ -1,8 +1,29 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { SignInLink } from "@/components/auth/sign-in-link";
 
 export const metadata = { title: "Signed out" };
 
-export default async function SignedOutPage({
+export default function SignedOutPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-5 text-center">
+          <div className="h-9 w-64 rounded bg-surface-2" />
+          <div className="h-5 w-72 rounded bg-surface-2" />
+        </main>
+      }
+    >
+      <SignedOutContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function SignedOutContent({
   searchParams,
 }: {
   searchParams: Promise<{ error?: string }>;
@@ -35,12 +56,12 @@ export default async function SignedOutPage({
           Back to music
         </Link>
         {signInError && (
-          <Link
+          <SignInLink
             href="/auth/login"
             className="rounded-full bg-accent px-4 py-2 text-small font-bold text-accent-ink"
           >
             Try again
-          </Link>
+          </SignInLink>
         )}
       </div>
     </main>

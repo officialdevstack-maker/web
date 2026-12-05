@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { SignInLink } from "@/components/auth/sign-in-link";
 import { getSession } from "@/lib/auth";
 import { SearchField } from "./search-field";
 
@@ -38,12 +39,12 @@ export async function TopBar() {
           </form>
         </div>
       ) : (
-        <Link
+        <SignInLink
           href="/auth/login"
           className="min-h-11 shrink-0 rounded-full bg-accent px-4 py-2 text-small font-bold text-accent-ink transition-transform active:scale-[0.97]"
         >
           Sign in
-        </Link>
+        </SignInLink>
       )}
     </header>
   );

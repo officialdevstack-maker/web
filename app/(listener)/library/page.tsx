@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Suspense } from "react";
+import { SignInLink } from "@/components/auth/sign-in-link";
 import { getSession } from "@/lib/auth";
 
 export const metadata = { title: "Library" };
@@ -31,12 +31,12 @@ async function LibraryContent() {
         <p className="mt-2 text-muted">
           Sign in with Spur Accounts to save songs and build playlists.
         </p>
-        <Link
+        <SignInLink
           href="/auth/login?return_to=%2Flibrary"
           className="mt-4 inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-small font-bold text-accent-ink"
         >
           Sign in
-        </Link>
+        </SignInLink>
       </div>
     )
   );
