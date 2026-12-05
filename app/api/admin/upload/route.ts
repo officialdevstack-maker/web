@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
 
   const wanted = (request.nextUrl.searchParams.get("ext") ?? "").toLowerCase().replace("jpeg", "jpg");
   const mime = (request.headers.get("content-type") ?? "").split(";")[0];
-  const ext = rules.types[mime] ?? (rules.exts.includes(wanted) ? wanted : "");
+  const ext = rules.types[mime] ?? ((rules.exts as readonly string[]).includes(wanted) ? wanted : "");
   if (!ext) return fail(rules.badType, 415);
 
   const body = Buffer.from(await request.arrayBuffer());

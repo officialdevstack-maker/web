@@ -20,7 +20,7 @@ export default async function LibraryPage() {
             Sign in with Spur Accounts to save songs and build playlists.
           </p>
           <Link
-            href="/auth/login?returnTo=%2Flibrary"
+            href="/auth/login?return_to=%2Flibrary"
             className="mt-4 inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-small font-bold text-accent-ink"
           >
             Sign in

@@ -37,8 +37,9 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Spur Accounts setup
 
-Copy `.env.example` to `.env.local`, set `APP_URL`, and add the confidential
-Spur Accounts client credentials. Generate `SESSION_SECRET` with:
+Copy `.env.example` to `.env.local`, set `APP_URL`, and add the Spur Accounts
+client ID. Set `SPURS_CLIENT_SECRET` only when the registered client is
+confidential. Generate `SPURS_SESSION_SECRET` with:
 
 ```powershell
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
@@ -46,10 +47,9 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'
 
 Register `${APP_URL}/auth/callback` as the OIDC callback and
 `${APP_URL}/signed-out` as the post-logout redirect. Request the
-`openid profile email offline_access` scopes. Set
+`openid profile email` scopes. Set
 `SPUR_MUSIC_ADMIN_SUBJECTS` to a comma-separated allowlist of Accounts subject
 IDs for `/admin`; leave it empty to deny all admin access.
 
 Browsing and playback remain available to guests. Sign-in and sign-out are
-handled by server-side OIDC routes using an encrypted, HTTP-only session
-cookie.
+handled by the server-side `@spurs/auth` Next.js integration.
