@@ -97,3 +97,73 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Seek and volume sliders: 4px track, 14px thumb on hover or focus */
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 24px;
+  background: transparent;
+  cursor: pointer;
+}
+.slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--pct),
+    var(--line) var(--pct)
+  );
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 999px;
+  background: var(--text);
+  opacity: 0;
+}
+.slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.slider::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--text);
+  opacity: 0;
+}
+.slider:hover::-webkit-slider-thumb,
+.slider:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
+}
+.slider:hover::-moz-range-thumb,
+.slider:focus-visible::-moz-range-thumb {
+  opacity: 1;
+}
+
+/* Play badge on cards: always visible on touch, on hover or focus otherwise */
+.play-badge {
+  opacity: 1;
+  transition: opacity 120ms var(--ease);
+}
+@media (hover: hover) {
+  .play-badge {
+    opacity: 0;
+  }
+  .group:hover .play-badge,
+  .group:focus-within .play-badge,
+  .play-badge[data-active="true"] {
+    opacity: 1;
+  }
+}

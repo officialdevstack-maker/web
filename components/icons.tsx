@@ -94,3 +94,29 @@ export function HeartIcon({ filled, className }: IconProps) {
     </Svg>
   );
 }
+
+export function PauseIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M8 5v14M16 5v14" strokeWidth={3} />
+    </Svg>
+  );
+}
+
+export function VolumeIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" />
+      <path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" />
+    </Svg>
+  );
+}
+
+export function MuteIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" />
+      <path d="m17 9.5 4 5m0-5-4 5" />
+    </Svg>
+  );
+}
