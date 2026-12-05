@@ -191,3 +191,126 @@ export async function removeTrack(id: string) {
   const [removed] = tracks.splice(i, 1);
   return removed;
 }
+
+export type ArtistInput = {
+  id?: string;
+  name: string;
+  bio: string;
+  imageUrl: string;
+  verified: boolean;
+};
+
+export type ArtistField = "name" | "bio" | "image";
+
+export async function listAdminArtists() {
+  await requireAdmin();
+  return artists
+    .map((artist) => ({
+      ...artist,
+      trackCount: tracks.filter((track) => track.artistId === artist.id).length,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function saveArtist(input: ArtistInput) {
+  await requireAdmin();
+
+  const existing = input.id ? artists.find((artist) => artist.id === input.id) : undefined;
+  if (input.id && !existing) {
+    return { ok: false, errors: {}, message: "That artist no longer exists." } as const;
+  }
+
+  const errors: Partial<Record<ArtistField, string>> = {};
+  if (!input.name.trim()) errors.name = "Enter a name.";
+  else if (input.name.trim().length > 120) errors.name = "Keep the name under 120 characters.";
+  if (input.bio.length > 500) errors.bio = "Keep the bio under 500 characters.";
+  if (input.imageUrl && !/^\/(uploads|images)\/[\w.-]+$/.test(input.imageUrl)) {
+    errors.image = "Upload the image again.";
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors, message: "Fix the highlighted fields and try again." } as const;
+  }
+
+  const fields = {
+    name: input.name.trim(),
+    bio: input.bio.trim(),
+    imageUrl: input.imageUrl || null,
+  };
+
+  if (existing) {
+    Object.assign(existing, fields);
+    return { ok: true, artist: existing, created: false } as const;
+  }
+
+  const artist = {
+    id: `a${Date.now().toString(36)}`,
+    ...fields,
+    verified: input.verified,
+  };
+  artists.push(artist);
+  return { ok: true, artist, created: true } as const;
+}
+
+export async function listAdminGenres() {
+  await requireAdmin();
+  return genres
+    .map((genre) => ({
+      ...genre,
+      trackCount: tracks.filter((track) => track.genreId === genre.id).length,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function genreSlug(name: string) {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+export async function saveGenre(input: { id?: string; name: string }) {
+  await requireAdmin();
+  const name = input.name.trim();
+  if (!name) return { ok: false, message: "Enter a genre name." } as const;
+  if (name.length > 60) return { ok: false, message: "Keep the genre name under 60 characters." } as const;
+
+  const duplicate = genres.some(
+    (genre) => genre.id !== input.id && genre.name.toLowerCase() === name.toLowerCase(),
+  );
+  if (duplicate) return { ok: false, message: "A genre with that name already exists." } as const;
+
+  if (input.id) {
+    const existing = genres.find((genre) => genre.id === input.id);
+    if (!existing) return { ok: false, message: "That genre no longer exists." } as const;
+    existing.name = name;
+    existing.slug = genreSlug(name);
+    return { ok: true, genre: existing } as const;
+  }
+
+  let slug = genreSlug(name);
+  if (!slug) return { ok: false, message: "Enter a genre name." } as const;
+  let suffix = 2;
+  while (genres.some((genre) => genre.slug === slug)) slug = `${genreSlug(name)}-${suffix++}`;
+
+  const genre = { id: `g${Date.now().toString(36)}`, name, slug };
+  genres.push(genre);
+  return { ok: true, genre } as const;
+}
+
+export async function removeGenre(id: string) {
+  await requireAdmin();
+  const trackCount = tracks.filter((track) => track.genreId === id).length;
+  if (trackCount > 0) {
+    return {
+      ok: false,
+      message: `Move or delete ${trackCount === 1 ? "its 1 track" : `its ${trackCount} tracks`} first.`,
+    } as const;
+  }
+
+  const index = genres.findIndex((genre) => genre.id === id);
+  if (index < 0) return { ok: false, message: "That genre no longer exists." } as const;
+  const [removed] = genres.splice(index, 1);
+  return { ok: true, genre: removed } as const;
+}

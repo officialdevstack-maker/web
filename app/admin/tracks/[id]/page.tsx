@@ -4,6 +4,8 @@ import { DeleteTrack } from "@/components/admin/delete-track";
 import { TrackForm } from "@/components/admin/track-form";
 import { getAdminTrack, getFormOptions } from "@/lib/data/admin";
 
+export const instant = false;
+
 export const metadata = { title: "Edit track" };
 
 async function EditTrack({ params }: { params: Promise<{ id: string }> }) {

@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const ITEMS = [{ href: "/admin/tracks", label: "Tracks" }];
+const ITEMS = [
+  { href: "/admin/tracks", label: "Tracks" },
+  { href: "/admin/artists", label: "Artists" },
+  { href: "/admin/genres", label: "Genres" },
+];
 
 export function AdminNav() {
   const pathname = usePathname();

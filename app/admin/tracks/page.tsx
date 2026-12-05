@@ -4,6 +4,8 @@ import { TrackFilters } from "@/components/admin/track-filters";
 import { TracksTable } from "@/components/admin/tracks-table";
 import { getGenres } from "@/lib/data";
 
+export const instant = false;
+
 export const metadata = { title: "Tracks" };
 
 async function Filters() {

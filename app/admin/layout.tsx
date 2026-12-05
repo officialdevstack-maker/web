@@ -4,6 +4,8 @@ import { AdminNav } from "@/components/admin/admin-nav";
 import { ToastProvider } from "@/components/admin/toast";
 import { requireAdmin } from "@/lib/auth";
 
+export const instant = false;
+
 export const metadata: Metadata = {
   title: { default: "Admin", template: "%s · Spur Admin" },
   robots: { index: false, follow: false },

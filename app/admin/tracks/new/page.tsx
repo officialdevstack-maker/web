@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { TrackForm } from "@/components/admin/track-form";
 import { getFormOptions } from "@/lib/data/admin";
 
+export const instant = false;
+
 export const metadata = { title: "Add track" };
 
 async function NewTrack() {

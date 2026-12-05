@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 
 export const spurs = createSpursNext({
   scope: "openid profile email",
-  sessionSeconds: 7 * 24 * 60 * 60,
   logoutRedirect: "/signed-out",
 });
 
