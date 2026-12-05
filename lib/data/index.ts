@@ -69,3 +69,13 @@ export async function searchTracks(query: string): Promise<TrackView[]> {
         t.genre.name.toLowerCase().includes(q),
     );
 }
+
+/** Artists matching a name, only those with at least one published track. */
+export async function searchArtists(query: string): Promise<Artist[]> {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const withSongs = new Set(published().map((t) => t.artistId));
+  return artists.filter(
+    (a) => withSongs.has(a.id) && a.name.toLowerCase().includes(q),
+  );
+}

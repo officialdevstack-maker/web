@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { SearchIcon } from "./icons";
+import { Suspense } from "react";
+import { SearchField } from "./search-field";
 
 export function TopBar() {
   return (
@@ -12,20 +13,13 @@ export function TopBar() {
         spur<span className="text-muted">.</span>music
       </Link>
 
-      <form
-        action="/search"
-        role="search"
-        className="relative ml-auto hidden w-full max-w-md tab:block"
-      >
-        <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted" />
-        <input
-          type="search"
-          name="q"
-          placeholder="What do you want to hear?"
-          aria-label="Search songs, artists and genres"
-          className="h-11 w-full rounded-full border border-line bg-bg pl-10 pr-4 text-body placeholder:text-muted"
-        />
-      </form>
+      <div className="ml-auto hidden w-full max-w-md tab:block">
+        <Suspense
+          fallback={<div className="h-11 rounded-full border border-line" />}
+        >
+          <SearchField />
+        </Suspense>
+      </div>
     </header>
   );
 }
