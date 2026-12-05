@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { isTyping, usePlayer } from "./player-provider";
 
 type LikeTarget = { id: string; title: string };
@@ -178,6 +179,12 @@ export function LikesProvider({ children }: { children: ReactNode }) {
     () => ({ ready, isLiked: (id) => ids.has(id), toggle }),
     [ready, ids, toggle],
   );
+  const loginHref =
+    prompt && typeof window !== "undefined"
+      ? `/auth/login?return_to=${encodeURIComponent(
+          window.location.pathname + window.location.search,
+        )}`
+      : "/auth/login";
 
   return (
     <LikesContext.Provider value={api}>
@@ -206,21 +213,15 @@ export function LikesProvider({ children }: { children: ReactNode }) {
           >
             Not now
           </button>
-          <a
-            href="/auth/login"
-            onClick={(event) => {
-              event.preventDefault();
+          <Link
+            href={loginHref}
+            onClick={() => {
               if (prompt) stashPending(prompt.id);
-              const back =
-                window.location.pathname + window.location.search;
-              window.location.assign(
-                `/auth/login?return_to=${encodeURIComponent(back)}`,
-              );
             }}
             className="inline-flex h-11 items-center rounded-md bg-accent px-4 font-bold text-accent-ink"
           >
             Sign in
-          </a>
+          </Link>
         </div>
       </dialog>
 

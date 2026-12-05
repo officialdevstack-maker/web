@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "../db";
 import type { TrackView } from "../types";
-import { mapTrack, selectView } from "./index";
+import { mapTrack, selectView, type TrackRow } from "./index";
 
 export async function getLikedIds(userId: string): Promise<string[]> {
   const rows = await sql<{ trackId: string }[]>`
@@ -12,7 +12,7 @@ export async function getLikedIds(userId: string): Promise<string[]> {
 }
 
 export async function listLikedTracks(userId: string): Promise<TrackView[]> {
-  const rows = await sql`
+  const rows = await sql<TrackRow[]>`
     ${selectView()}
     join likes l on l.track_id = t.id
     where l.user_id = ${userId} and t.status = 'published'
