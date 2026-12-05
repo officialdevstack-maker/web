@@ -90,6 +90,6 @@ export async function recordPlay(
     return { ok: true };
   });
 
-  if (result.ok) revalidateTag(CATALOGUE_TAG, "max");
+  if (result.ok) revalidateTag(CATALOGUE_TAG, { expire: 0 });
   return result;
 }

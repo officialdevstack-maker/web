@@ -209,7 +209,6 @@ export function LikesProvider({ children }: { children: ReactNode }) {
           <a
             href="/auth/login"
             onClick={(event) => {
-              event.preventEventDefault;
               event.preventDefault();
               if (prompt) stashPending(prompt.id);
               const back =

@@ -69,3 +69,14 @@ Configure the Backblaze B2 endpoint, region, bucket, application key, and
 `B2_PUBLIC_BASE_URL` in `.env.local`. The bucket must allow public reads for the
 catalogue and `PUT` requests from `APP_URL` with the `Content-Type` header.
 Uploads are signed by the server and sent directly from the browser to B2.
+The server checks uploaded object size and file signatures when a track or
+artist is saved, and deletes files that fail validation.
+
+Set `PLAYS_SECRET` to a unique 32-byte base64url value, generated with:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+Plays are recorded only after at least 30 seconds of playback, verified against
+server time, and deduplicated by playback session token.

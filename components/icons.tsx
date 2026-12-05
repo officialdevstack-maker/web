@@ -128,3 +128,37 @@ export function CloseIcon({ className }: IconProps) {
     </Svg>
   );
 }
+
+export function ShuffleIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+    </Svg>
+  );
+}
+
+export function RepeatIcon({ className, one }: IconProps & { one?: boolean }) {
+  return (
+    <Svg className={className}>
+      <path d="m17 1 4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3" />
+      {one && <path d="m11 10.5 1.5-1V15" />}
+    </Svg>
+  );
+}
+
+export function QueueIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 6h13M4 12h13M4 18h7" />
+      <path d="M15 15v6l5-3z" fill="currentColor" />
+    </Svg>
+  );
+}
+
+export function ArrowUpIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M12 19V5M5 12l7-7 7 7" />
+    </Svg>
+  );
+}

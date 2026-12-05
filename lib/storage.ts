@@ -102,34 +102,6 @@ export async function signUpload(key: string, contentType: string) {
   );
 }
 
-export async function headObject(key: string) {
-  const config = getStorageConfig();
-  const result = await getClient(config).send(
-    new HeadObjectCommand({ Bucket: config.bucket, Key: key }),
-  );
-  return {
-    size: result.ContentLength,
-    contentType: result.ContentType?.split(";")[0].trim().toLowerCase(),
-  };
-}
-
-export function isObjectNotFound(error: unknown) {
-  if (typeof error !== "object" || error === null) return false;
-
-  if ("$metadata" in error) {
-    const metadata = error.$metadata;
-    if (
-      typeof metadata === "object" &&
-      metadata !== null &&
-      "httpStatusCode" in metadata &&
-      metadata.httpStatusCode === 404
-    ) {
-      return true;
-    }
-  }
-  return "name" in error && error.name === "NotFound";
-}
-
 function looksLike(ext: string, b: Uint8Array) {
   switch (ext) {
     case "png": return b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;

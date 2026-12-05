@@ -126,6 +126,19 @@ export async function getTrack(id: string): Promise<TrackView | null> {
   return rows[0] ? mapTrack(rows[0]) : null;
 }
 
+export async function getTracksByIds(ids: string[]): Promise<TrackView[]> {
+  if (ids.length === 0) return [];
+  const rows = await sql<TrackRow[]>`
+    ${selectView()}
+    where t.status = 'published' and t.id in ${sql(ids)}
+  `;
+  const byId = new Map(rows.map((row) => [row.id, mapTrack(row)]));
+  return ids.flatMap((id) => {
+    const track = byId.get(id);
+    return track ? [track] : [];
+  });
+}
+
 export async function getArtist(id: string): Promise<Artist | null> {
   "use cache";
   cacheLife("minutes");

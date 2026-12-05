@@ -86,83 +86,46 @@ async function validate(file: File, kind: Kind): Promise<{ error?: string; durat
   }
 }
 
-type UploadResult = {
-  key: string;
-  publicUrl: string;
-  contentType: string;
-  uploadUrl: string;
-};
-
-function isUploadResult(value: unknown): value is UploadResult {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "key" in value &&
-    typeof value.key === "string" &&
-    "publicUrl" in value &&
-    typeof value.publicUrl === "string" &&
-    "contentType" in value &&
-    typeof value.contentType === "string" &&
-    "uploadUrl" in value &&
-    typeof value.uploadUrl === "string"
-  );
-}
-
-function contentTypeFor(kind: Kind, ext: string) {
-  if (kind === "audio") {
-    if (ext === "mp3") return "audio/mpeg";
-    if (ext === "aac") return "audio/aac";
-    return "audio/mp4";
-  }
-  return ext === "png" ? "image/png" : "image/jpeg";
-}
-
 async function uploadFile(file: File, kind: Kind, onProgress: (pct: number) => void) {
-  const ext = extOf(file.name).replace(/^jpeg$/, "jpg");
-  const response = await fetch("/api/admin/upload/sign", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      kind,
-      ext,
-      contentType: file.type || contentTypeFor(kind, ext),
-      size: file.size,
-    }),
-  });
-
-  let signed: unknown;
+  const ext = extOf(file.name);
+  let signed: {
+    uploadUrl?: string;
+    contentType?: string;
+    publicUrl?: string;
+    error?: string;
+  };
+  let ok = false;
   try {
-    signed = await response.json();
+    const response = await fetch("/api/admin/upload/sign", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind, ext, size: file.size }),
+    });
+    ok = response.ok;
+    signed = await response.json().catch(() => ({}));
   } catch {
-    throw new Error("The upload could not be prepared. Try again.");
-  }
-  if (!response.ok || !isUploadResult(signed)) {
-    const error =
-      typeof signed === "object" &&
-      signed !== null &&
-      "error" in signed &&
-      typeof signed.error === "string"
-        ? signed.error
-        : "The upload could not be prepared. Try again.";
-    throw new Error(error);
+    throw new Error("The upload failed. Check your connection and try again.");
   }
 
-  await new Promise<void>((resolve, reject) => {
+  const { uploadUrl, contentType, publicUrl } = signed;
+  if (!ok || !uploadUrl || !contentType || !publicUrl) {
+    throw new Error(signed.error ?? "The upload failed. Try again.");
+  }
+
+  return new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("PUT", signed.uploadUrl);
-    xhr.setRequestHeader("Content-Type", signed.contentType);
+    xhr.open("PUT", uploadUrl);
+    xhr.setRequestHeader("Content-Type", contentType);
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
     };
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else reject(new Error("The upload failed. Try again."));
-    };
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300
+        ? resolve(publicUrl)
+        : reject(new Error("The upload failed. Try again."));
     xhr.onerror = () => reject(new Error("The upload failed. Check your connection and try again."));
     xhr.send(file);
   });
-
-  return signed;
 }
 
 export function FileUpload({
@@ -186,7 +149,6 @@ export function FileUpload({
 }) {
   const rules = RULES[kind];
   const [url, setUrl] = useState(initialUrl);
-  const [key, setKey] = useState(initialKey || initialUrl);
   const [duration, setDuration] = useState(initialDuration);
   const [fileName, setFileName] = useState((initialKey || initialUrl).split("/").pop() ?? "");
   const [progress, setProgress] = useState<number | null>(null);
@@ -209,8 +171,7 @@ export function FileUpload({
     setProgress(0);
     try {
       const uploaded = await uploadFile(file, kind, setProgress);
-      setKey(uploaded.key);
-      setUrl(uploaded.publicUrl);
+      setUrl(uploaded);
       setDuration(durationRef.current);
       setFileName(file.name);
     } catch (e) {
@@ -256,7 +217,6 @@ export function FileUpload({
               type="button"
               onClick={() => {
                 setUrl("");
-                setKey("");
                 setDuration(0);
                 setFileName("");
               }}
@@ -303,7 +263,7 @@ export function FileUpload({
         </p>
       )}
 
-      <input type="hidden" name={name} value={key} />
+      <input type="hidden" name={name} value={url} />
       {kind === "audio" && <input type="hidden" name="durationSec" value={duration} />}
     </div>
   );

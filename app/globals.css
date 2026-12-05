@@ -152,6 +152,24 @@ body {
   opacity: 1;
 }
 
+/* Queue panel: slides up on mobile, in from the right on larger screens (200ms) */
+@keyframes sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes sheet-left {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.sheet[open] {
+  animation: sheet-up 200ms var(--ease);
+}
+@media (min-width: 760px) {
+  .sheet[open] {
+    animation-name: sheet-left;
+  }
+}
+
 /* Play badge on cards: always visible on touch, on hover or focus otherwise */
 .play-badge {
   opacity: 1;

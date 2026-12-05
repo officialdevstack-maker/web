@@ -25,14 +25,14 @@ export default async function ListenerLayout({
             <main className="flex-1 overflow-y-auto">
               <div className="mx-auto max-w-[1400px] px-4 pb-8 tab:px-8">
                 {children}
-                </div>
-              </LikesProvider>
+              </div>
             </main>
           </div>
         </div>
         <PlayerBar />
         <TabBar />
       </div>
+      </LikesProvider>
     </PlayerProvider>
   );
 }

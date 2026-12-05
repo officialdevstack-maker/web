@@ -256,7 +256,7 @@ export async function saveTrack(input: TrackInput, intent: SaveIntent) {
         genre_id = ${input.genreId},
         release_date = ${input.releaseDate},
         rights_notes = ${rightsNotes},
-        audio_key = ${audioKey},
+        audio_key = ${audioKey ?? ""},
         cover_key = ${coverKey},
         duration_sec = ${durationSec},
         status = ${status},
@@ -278,7 +278,7 @@ export async function saveTrack(input: TrackInput, intent: SaveIntent) {
     )
     values (
       ${input.title}, ${input.artistId}, ${albumId}, ${input.genreId}, ${input.releaseDate},
-      ${rightsNotes}, ${audioKey}, ${coverKey}, ${durationSec}, ${status}
+      ${rightsNotes}, ${audioKey ?? ""}, ${coverKey}, ${durationSec}, ${status}
     )
     returning id
   `;
