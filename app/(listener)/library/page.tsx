@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { SignInLink } from "@/components/auth/sign-in-link";
 import { getSession } from "@/lib/auth";
+import { TrackRow } from "@/components/track-row";
+import { listLikedTracks } from "@/lib/data/likes";
 
 export const metadata = { title: "Library" };
 
@@ -19,13 +21,8 @@ export default function LibraryPage() {
 
 async function LibraryContent() {
   const session = await getSession();
-
-  return (
-    session ? (
-      <p className="mt-3 text-muted">
-        Your saved songs and playlists will appear here.
-      </p>
-    ) : (
+  if (!session) {
+    return (
       <div className="mt-6 max-w-lg rounded-lg bg-surface p-5">
         <h2 className="text-h2 font-bold">Your music, saved</h2>
         <p className="mt-2 text-muted">
@@ -38,6 +35,28 @@ async function LibraryContent() {
           Sign in
         </SignInLink>
       </div>
-    )
+    );
+  }
+
+  const tracks = await listLikedTracks(session.id);
+  return (
+    <section aria-labelledby="liked-heading" className="mt-6">
+      <h2 id="liked-heading" className="font-display text-h2 font-bold">
+        Liked songs <span className="tnum text-muted">({tracks.length})</span>
+      </h2>
+      {tracks.length === 0 ? (
+        <p className="mt-3 max-w-md text-muted">
+          No liked songs yet. Tap the heart on a song to save it.
+        </p>
+      ) : (
+        <ul className="mt-2">
+          {tracks.map((track) => (
+            <li key={track.id}>
+              <TrackRow track={track} queue={tracks} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

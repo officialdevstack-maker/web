@@ -1,7 +1,7 @@
 import "server-only";
-import { requireAdmin } from "../auth";
+import { isAdminSubject, requireAdmin } from "../auth";
 import { sql } from "../db";
-import { headObject, isObjectNotFound } from "../storage";
+import { checkUploadedObject, keyFromValue } from "../storage";
 import { publicUrl } from "../storage-url";
 import type { Album, Artist, Genre, TrackStatus, TrackView } from "../types";
 import { getGenres, mapArtist, mapTrack, selectView, type TrackRow } from "./index";
@@ -136,42 +136,6 @@ export type TrackField =
 
 export type SaveIntent = "draft" | "publish" | "save";
 
-const AUDIO_KEY = /^(audio)\/[\w-]+\.(mp3|aac|m4a)$/;
-const IMAGE_KEY = /^covers\/[\w-]+\.(jpg|png)$/;
-
-async function validateUploadedObject(key: string, kind: "audio" | "image") {
-  if (process.env.NODE_ENV !== "production" && /^audio\/sample-\d+\.mp3$/.test(key)) {
-    return undefined;
-  }
-
-  let object: Awaited<ReturnType<typeof headObject>>;
-  try {
-    object = await headObject(key);
-  } catch (error) {
-    if (isObjectNotFound(error)) return "Upload the file again.";
-    throw error;
-  }
-
-  const maxSize = kind === "audio" ? 20 * 1024 * 1024 : 2 * 1024 * 1024;
-  if (object.size === undefined || object.size < 1 || object.size > maxSize) {
-    return kind === "audio"
-      ? "The audio file is invalid or exceeds 20 MB. Upload it again."
-      : "The image is invalid or exceeds 2 MB. Upload it again.";
-  }
-
-  const expectedType = kind === "audio"
-    ? key.endsWith(".mp3")
-      ? "audio/mpeg"
-      : key.endsWith(".aac")
-        ? "audio/aac"
-        : "audio/mp4"
-    : key.endsWith(".png")
-      ? "image/png"
-      : "image/jpeg";
-  if (object.contentType !== expectedType) return "The uploaded file type does not match its extension.";
-  return undefined;
-}
-
 export async function getFormOptions() {
   await requireAdmin();
   const [artistRows, albumRows, genres] = await Promise.all([
@@ -213,7 +177,9 @@ export async function saveTrack(input: TrackInput, intent: SaveIntent) {
   await requireAdmin();
 
   const [existing] = input.id
-    ? await sql<{ status: TrackStatus }[]>`select status from tracks where id = ${input.id}`
+    ? await sql<{ status: TrackStatus; audioKey: string; coverKey: string | null }[]>`
+        select status, audio_key as "audioKey", cover_key as "coverKey"
+        from tracks where id = ${input.id}`
     : [];
   if (input.id && !existing) {
     return { ok: false, errors: {}, message: "That track no longer exists." } as const;
@@ -255,19 +221,20 @@ export async function saveTrack(input: TrackInput, intent: SaveIntent) {
     errors.releaseDate = "Enter a release date.";
   }
 
-  if (input.audioUrl && !AUDIO_KEY.test(input.audioUrl)) errors.audio = "Upload the audio file again.";
-  else if (status === "published" && !input.audioUrl) {
-    errors.audio = "Upload an audio file before publishing.";
-  }
-  if (input.coverUrl && !IMAGE_KEY.test(input.coverUrl)) errors.cover = "Upload the cover again.";
+  const audioKey = input.audioUrl ? keyFromValue(input.audioUrl) : "";
+  const coverKey = input.coverUrl ? keyFromValue(input.coverUrl) : null;
 
-  if (input.audioUrl && AUDIO_KEY.test(input.audioUrl)) {
-    const error = await validateUploadedObject(input.audioUrl, "audio");
-    if (error) errors.audio = error;
+  if (input.audioUrl && !audioKey) errors.audio = "Upload the audio file again.";
+  else if (status === "published" && !audioKey) errors.audio = "Upload an audio file before publishing.";
+  if (input.coverUrl && !coverKey) errors.cover = "Upload the cover again.";
+
+  if (audioKey && !errors.audio && audioKey !== existing?.audioKey) {
+    const bad = await checkUploadedObject(audioKey, "audio");
+    if (bad) errors.audio = bad;
   }
-  if (input.coverUrl && IMAGE_KEY.test(input.coverUrl)) {
-    const error = await validateUploadedObject(input.coverUrl, "image");
-    if (error) errors.cover = error;
+  if (coverKey && !errors.cover && coverKey !== existing?.coverKey) {
+    const bad = await checkUploadedObject(coverKey, "cover");
+    if (bad) errors.cover = bad;
   }
 
   if (Object.keys(errors).length > 0) {
@@ -275,8 +242,6 @@ export async function saveTrack(input: TrackInput, intent: SaveIntent) {
   }
 
   const albumId = input.albumId || null;
-  const audioKey = input.audioUrl;
-  const coverKey = input.coverUrl || null;
   const rightsNotes = input.rightsNotes.slice(0, 500);
   const durationSec = Number.isFinite(input.durationSec)
     ? Math.max(0, Math.round(input.durationSec))
@@ -360,11 +325,12 @@ export async function listAdminArtists() {
 export async function saveArtist(input: ArtistInput) {
   await requireAdmin();
 
-  if (input.id) {
-    const existing = await sql`select 1 from artists where id = ${input.id}`;
-    if (existing.length === 0) {
-      return { ok: false, errors: {}, message: "That artist no longer exists." } as const;
-    }
+  const [current] = input.id
+    ? await sql<{ imageKey: string | null }[]>`
+        select image_key as "imageKey" from artists where id = ${input.id}`
+    : [];
+  if (input.id && !current) {
+    return { ok: false, errors: {}, message: "That artist no longer exists." } as const;
   }
 
   const errors: Partial<Record<ArtistField, string>> = {};
@@ -373,19 +339,17 @@ export async function saveArtist(input: ArtistInput) {
   if (!name) errors.name = "Enter a name.";
   else if (name.length > 120) errors.name = "Keep the name under 120 characters.";
   if (input.bio.length > 500) errors.bio = "Keep the bio under 500 characters.";
-  if (input.imageUrl && !IMAGE_KEY.test(input.imageUrl)) {
+  const imageKey = input.imageUrl ? keyFromValue(input.imageUrl) : null;
+  if (input.imageUrl && !imageKey) {
     errors.image = "Upload the image again.";
-  }
-
-  if (input.imageUrl && IMAGE_KEY.test(input.imageUrl)) {
-    const error = await validateUploadedObject(input.imageUrl, "image");
-    if (error) errors.image = error;
+  } else if (imageKey && imageKey !== current?.imageKey) {
+    const bad = await checkUploadedObject(imageKey, "cover");
+    if (bad) errors.image = bad;
   }
   if (Object.keys(errors).length > 0) {
     return { ok: false, errors, message: "Fix the highlighted fields and try again." } as const;
   }
 
-  const imageKey = input.imageUrl || null;
   if (input.id) {
     await sql`
       update artists set
@@ -510,4 +474,126 @@ export async function removeGenre(id: string) {
   `;
   if (!removed) return { ok: false, message: "That genre no longer exists." } as const;
   return { ok: true, genre: removed } as const;
+}
+
+export async function getDashboard() {
+  await requireAdmin();
+  const [[counts], series, top, recent] = await Promise.all([
+    sql<{ tracks: number; published: number; artists: number; verified: number; genres: number; plays7: number }[]>`
+      select
+        (select count(*)::int from tracks) as tracks,
+        (select count(*)::int from tracks where status = 'published') as published,
+        (select count(*)::int from artists) as artists,
+        (select count(*)::int from artists where verified) as verified,
+        (select count(*)::int from genres) as genres,
+        (select count(*)::int from plays where created_at >= now() - interval '7 days') as "plays7"
+    `,
+    sql<{ day: string; plays: number }[]>`
+      select d::date::text as day, count(p.id)::int as plays
+      from generate_series(current_date - 29, current_date, interval '1 day') d
+      left join plays p
+        on p.created_at >= d
+        and p.created_at < d + interval '1 day'
+      group by d
+      order by d
+    `,
+    sql<{ id: string; title: string; artistName: string; plays: number }[]>`
+      select t.id, t.title, a.name as "artistName", t.plays
+      from tracks t
+      join artists a on a.id = t.artist_id
+      where t.status = 'published'
+      order by t.plays desc, t.title
+      limit 5
+    `,
+    sql<{ id: string; title: string; artistName: string; status: TrackStatus; createdAt: Date }[]>`
+      select t.id, t.title, a.name as "artistName", t.status, t.created_at as "createdAt"
+      from tracks t
+      join artists a on a.id = t.artist_id
+      order by t.created_at desc
+      limit 5
+    `,
+  ]);
+  return {
+    counts,
+    series,
+    top,
+    recent: recent.map((row) => ({
+      ...row,
+      createdAt: (row.createdAt as Date).toISOString(),
+    })),
+  };
+}
+
+export type AdminUser = {
+  id: string;
+  name: string;
+  email: string | null;
+  suspended: boolean;
+  isAdmin: boolean;
+  createdAt: string;
+  lastSeenAt: string;
+};
+
+export async function listAdminUsers(query: { q?: string; status?: string }) {
+  await requireAdmin();
+  const q = (query.q ?? "").trim().slice(0, 100);
+  const status =
+    query.status === "active" || query.status === "suspended"
+      ? query.status
+      : "";
+
+  const filters = [sql`true`];
+  if (q) {
+    const like = `%${escapeLike(q)}%`;
+    filters.push(sql`(name ilike ${like} escape '!' or email ilike ${like} escape '!')`);
+  }
+  if (status) filters.push(sql`suspended = ${status === "suspended"}`);
+  const where = filters
+    .slice(1)
+    .reduce((condition, filter) => sql`${condition} and ${filter}`, filters[0]);
+
+  const [rows, [count], [everyone]] = await Promise.all([
+    sql<{ id: string; name: string; email: string | null; suspended: boolean; createdAt: Date; lastSeenAt: Date }[]>`
+      select id, name, email, suspended,
+        created_at as "createdAt", last_seen_at as "lastSeenAt"
+      from users
+      where ${where}
+      order by created_at desc
+      limit 100
+    `,
+    sql<{ n: number }[]>`select count(*)::int as n from users where ${where}`,
+    sql<{ n: number }[]>`select count(*)::int as n from users`,
+  ]);
+
+  const users: AdminUser[] = rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    suspended: row.suspended,
+    isAdmin: isAdminSubject(row.id),
+    createdAt: (row.createdAt as Date).toISOString(),
+    lastSeenAt: (row.lastSeenAt as Date).toISOString(),
+  }));
+  return {
+    users,
+    total: count.n,
+    hasAnyUsers: everyone.n > 0,
+    filtering: Boolean(q || status),
+  };
+}
+
+export async function setUserSuspended(id: string, suspended: boolean) {
+  const me = await requireAdmin();
+  if (id === me.id || isAdminSubject(id)) {
+    return { ok: false, message: "Admins can’t be suspended." } as const;
+  }
+  const [row] = await sql<{ name: string }[]>`
+    update users
+    set suspended = ${suspended},
+        suspended_at = case when ${suspended} then now() else null end
+    where id = ${id}
+    returning name
+  `;
+  if (!row) return { ok: false, message: "That user no longer exists." } as const;
+  return { ok: true } as const;
 }

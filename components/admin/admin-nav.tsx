@@ -4,9 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const ITEMS = [
+  { href: "/admin", label: "Overview" },
   { href: "/admin/tracks", label: "Tracks" },
   { href: "/admin/artists", label: "Artists" },
   { href: "/admin/genres", label: "Genres" },
+  { href: "/admin/users", label: "Users" },
 ];
 
 export function AdminNav() {
@@ -15,7 +17,7 @@ export function AdminNav() {
   return (
     <aside className="flex shrink-0 items-center gap-4 overflow-x-auto border-b border-line bg-surface px-4 py-2 tab:w-[200px] tab:flex-col tab:items-stretch tab:gap-0 tab:overflow-visible tab:border-b-0 tab:px-3 tab:py-0">
       <Link
-        href="/admin/tracks"
+        href="/admin"
         className="shrink-0 font-display text-h2 font-extrabold tab:px-3 tab:py-6"
       >
         spur<span className="text-muted">.</span>admin
@@ -23,7 +25,7 @@ export function AdminNav() {
 
       <nav aria-label="Admin" className="flex gap-1 tab:flex-col">
         {ITEMS.map(({ href, label }) => {
-          const active = pathname.startsWith(href);
+          const active = href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
           return (
             <Link
               key={href}

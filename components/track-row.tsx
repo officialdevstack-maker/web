@@ -3,6 +3,7 @@
 import { formatDuration } from "@/lib/format";
 import type { TrackView } from "@/lib/types";
 import { Cover } from "./cover";
+import { LikeButton } from "./like-button";
 import { usePlayer } from "./player-provider";
 
 export function TrackRow({
@@ -17,11 +18,12 @@ export function TrackRow({
   const playing = active && isPlaying;
 
   return (
-    <button
-      onClick={() => play(track, queue)}
-      aria-label={`${playing ? "Pause" : "Play"} ${track.title} by ${track.artist.name}`}
-      className="grid min-h-11 w-full grid-cols-[44px_1fr_auto] items-center gap-3 rounded-md px-2 py-2 text-left transition-colors duration-[120ms] hover:bg-surface tab:grid-cols-[44px_1fr_140px_48px]"
-    >
+    <div className="flex items-center rounded-md transition-colors duration-[120ms] hover:bg-surface">
+      <button
+        onClick={() => play(track, queue)}
+        aria-label={`${playing ? "Pause" : "Play"} ${track.title} by ${track.artist.name}`}
+        className="grid min-h-11 min-w-0 flex-1 grid-cols-[44px_1fr_auto] items-center gap-3 rounded-md px-2 py-2 text-left tab:grid-cols-[44px_1fr_140px_48px]"
+      >
       <span className="relative block size-11">
         <Cover track={track} className="size-11 rounded-sm" />
         {active && (
@@ -55,6 +57,8 @@ export function TrackRow({
       <span className="tnum text-right text-small text-muted">
         {formatDuration(track.durationSec)}
       </span>
-    </button>
+      </button>
+      <LikeButton track={track} />
+    </div>
   );
 }

@@ -3,7 +3,6 @@
 import { formatDuration } from "@/lib/format";
 import { Cover } from "./cover";
 import {
-  HeartIcon,
   MuteIcon,
   NextIcon,
   PauseIcon,
@@ -11,6 +10,7 @@ import {
   PrevIcon,
   VolumeIcon,
 } from "./icons";
+import { LikeButton } from "./like-button";
 import { usePlayer, usePlayerTime } from "./player-provider";
 import { Slider } from "./slider";
 
@@ -60,13 +60,7 @@ export function PlayerBar() {
               (current ? current.artist.name : "Pick a song to start")}
           </p>
         </div>
-        <button
-          disabled
-          aria-label="Like song"
-          className={`${iconBtn} hidden tab:flex`}
-        >
-          <HeartIcon />
-        </button>
+        <LikeButton track={current} className="hidden tab:flex" />
       </div>
 
       <div className="flex flex-col items-center desk:w-[min(560px,40%)]">

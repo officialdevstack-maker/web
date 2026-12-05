@@ -44,7 +44,7 @@ export function usePlayerTime() {
   return useContext(TimeContext);
 }
 
-function isTyping(target: EventTarget | null) {
+export function isTyping(target: EventTarget | null) {
   const el = target as HTMLElement | null;
   if (!el) return false;
   return (
@@ -53,8 +53,51 @@ function isTyping(target: EventTarget | null) {
   );
 }
 
+const PLAY_THRESHOLD_SEC = 30;
+const MAX_TICK_SEC = 2.5;
+
+async function requestPlayToken(trackId: string): Promise<string | null> {
+  try {
+    const res = await fetch("/api/plays/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ trackId }),
+    });
+    if (!res.ok) return null;
+    return ((await res.json()) as { token?: string }).token ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function sendPlay(token: string, listenedSec: number) {
+  void fetch("/api/plays", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, listenedSec: Math.floor(listenedSec) }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const listen = useRef({
+    session: 0,
+    token: null as string | null,
+    starting: false,
+    reported: false,
+    listened: 0,
+    last: 0,
+  });
+  const resetListen = useCallback(() => {
+    const l = listen.current;
+    l.session += 1;
+    l.token = null;
+    l.starting = false;
+    l.reported = false;
+    l.listened = 0;
+    l.last = 0;
+  }, []);
 
   const [queue, setQueue] = useState<TrackView[]>([]);
   const [index, setIndex] = useState(-1);
@@ -206,8 +249,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             setCurrentTime(0);
             setDuration(0);
             setPlaybackError(null);
+            resetListen();
           }}
-          onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+          onTimeUpdate={(e) => {
+            const audio = e.currentTarget;
+            const l = listen.current;
+            setCurrentTime(audio.currentTime);
+            const delta = audio.currentTime - l.last;
+            if (!audio.paused && delta > 0 && delta <= MAX_TICK_SEC) l.listened += delta;
+            l.last = audio.currentTime;
+            if (!l.reported && l.token && l.listened >= PLAY_THRESHOLD_SEC) {
+              l.reported = true;
+              sendPlay(l.token, l.listened);
+            }
+          }}
           onDurationChange={(e) => {
             const d = e.currentTarget.duration;
             setDuration(Number.isFinite(d) ? d : 0);
@@ -215,10 +270,21 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           onPlay={() => {
             setPlaybackError(null);
             setIsPlaying(true);
+            const l = listen.current;
+            if (current && !l.token && !l.starting && !l.reported) {
+              l.starting = true;
+              const session = l.session;
+              void requestPlayToken(current.id).then((token) => {
+                if (listen.current.session !== session) return;
+                listen.current.token = token;
+                listen.current.starting = false;
+              });
+            }
           }}
           onPause={() => setIsPlaying(false)}
           onError={reportPlaybackError}
           onEnded={() => {
+            resetListen();
             if (index < queue.length - 1) setIndex(index + 1);
             else setIsPlaying(false);
           }}
