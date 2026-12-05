@@ -53,3 +53,19 @@ IDs for `/admin`; leave it empty to deny all admin access.
 
 Browsing and playback remain available to guests. Sign-in and sign-out are
 handled by the server-side `@spurs/auth` Next.js integration.
+
+## Database and media storage
+
+Set `DATABASE_URL` to Neon's pooled connection string and
+`DATABASE_URL_UNPOOLED` to the direct connection string. Run migrations and
+seed the catalogue against a development Neon branch before starting the app:
+
+```powershell
+npm run db:migrate
+npm run db:seed
+```
+
+Configure the Backblaze B2 endpoint, region, bucket, application key, and
+`B2_PUBLIC_BASE_URL` in `.env.local`. The bucket must allow public reads for the
+catalogue and `PUT` requests from `APP_URL` with the `Content-Type` header.
+Uploads are signed by the server and sent directly from the browser to B2.

@@ -9,7 +9,7 @@ import { useToast } from "./toast";
 const input =
   "h-11 w-full rounded-sm border border-line bg-bg px-3 text-body aria-[invalid=true]:border-danger";
 
-export function ArtistPanel({ artist }: { artist?: Artist }) {
+export function ArtistPanel({ artist }: { artist?: Artist & { imageKey?: string | null } }) {
   const ref = useRef<HTMLDialogElement>(null);
   const toast = useToast();
   const [state, action, pending] = useActionState<ArtistFormState, FormData>(saveArtistAction, {});
@@ -57,8 +57,6 @@ export function ArtistPanel({ artist }: { artist?: Artist }) {
 
         <form action={action} noValidate className="mt-6 space-y-4">
           {artist && <input type="hidden" name="id" value={artist.id} />}
-          <input type="hidden" name="verified" value={artist?.verified ? "true" : "false"} />
-
           {state.message && <p role="alert" className="text-danger">{state.message}</p>}
 
           <div>
@@ -103,9 +101,21 @@ export function ArtistPanel({ artist }: { artist?: Artist }) {
             label="Artist image"
             name="imageUrl"
             initialUrl={artist?.imageUrl ?? ""}
+            initialKey={artist?.imageKey ?? ""}
             error={state.errors?.image}
             onBusyChange={(_, busy) => setUploading(busy)}
           />
+
+          <label className="flex min-h-11 items-center gap-3">
+            <input
+              type="checkbox"
+              name="verified"
+              value="true"
+              defaultChecked={artist?.verified ?? false}
+              className="size-5 accent-[var(--accent)]"
+            />
+            <span className="text-body">Verified artist</span>
+          </label>
 
           {uploading && (
             <p className="text-small text-muted">Wait for the upload to finish before saving.</p>

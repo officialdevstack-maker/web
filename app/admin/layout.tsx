@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { io } from "next/cache";
 import { Suspense, type ReactNode } from "react";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { ToastProvider } from "@/components/admin/toast";
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 };
 
 async function AdminGate({ children }: { children: ReactNode }) {
+  await io();
   await requireAdmin();
   return <>{children}</>;
 }

@@ -1,7 +1,8 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { updateTag } from "next/cache";
 import { saveArtist, type ArtistField } from "@/lib/data/admin";
+import { CATALOGUE_TAG } from "@/lib/data/cache-tags";
 
 export type ArtistFormState = {
   errors?: Partial<Record<ArtistField, string>>;
@@ -31,7 +32,7 @@ export async function saveArtistAction(
     return { errors: res.errors, message: res.message, values };
   }
 
-  revalidatePath("/", "layout");
+  updateTag(CATALOGUE_TAG);
   return {
     ok: {
       message: res.created ? "Artist added" : "Artist changes saved",

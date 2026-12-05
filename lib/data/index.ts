@@ -1,81 +1,178 @@
-import type { Artist, Genre, Track, TrackView } from "../types";
-import { albums, artists, genres, tracks } from "./seed";
+import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { sql } from "../db";
+import { publicUrl } from "../storage-url";
+import type { Album, Artist, Genre, Track, TrackView } from "../types";
+import { CATALOGUE_TAG } from "./cache-tags";
 
-const byId = <T extends { id: string }>(list: T[]) =>
-  new Map(list.map((item) => [item.id, item]));
+type ArtistRow = Omit<Artist, "imageUrl"> & { imageKey: string | null };
+type AlbumRow = Omit<Album, "coverUrl"> & { coverKey: string | null };
+export type TrackRow = Omit<Track, "audioUrl" | "coverUrl"> & {
+  audioKey: string;
+  coverKey: string | null;
+  artist: ArtistRow;
+  genre: Genre;
+  album: AlbumRow | null;
+};
 
-const artistMap = byId(artists);
-const genreMap = byId(genres);
-const albumMap = byId(albums);
+export const selectView = () => sql`
+  select
+    t.id, t.title, t.artist_id, t.album_id, t.genre_id, t.audio_key, t.cover_key,
+    t.duration_sec, t.release_date::text as release_date, t.rights_notes, t.status, t.plays,
+    jsonb_build_object(
+      'id', a.id,
+      'name', a.name,
+      'bio', a.bio,
+      'imageKey', a.image_key,
+      'verified', a.verified
+    ) as artist,
+    jsonb_build_object('id', g.id, 'name', g.name, 'slug', g.slug) as genre,
+    case when al.id is null then null else
+      jsonb_build_object(
+        'id', al.id,
+        'title', al.title,
+        'artistId', al.artist_id,
+        'year', al.year,
+        'coverKey', al.cover_key
+      )
+    end as album
+  from tracks t
+  join artists a on a.id = t.artist_id
+  join genres g on g.id = t.genre_id
+  left join albums al on al.id = t.album_id
+`;
 
-export function toView(track: Track): TrackView {
-  const artist = artistMap.get(track.artistId);
-  const genre = genreMap.get(track.genreId);
+export function mapArtist({ imageKey, ...artist }: ArtistRow): Artist {
+  return { ...artist, imageUrl: publicUrl(imageKey) };
+}
 
-  if (!artist || !genre) {
-    throw new Error(`Missing artist or genre for track "${track.id}"`);
-  }
+export function mapTrack(row: TrackRow): TrackView {
+  const {
+    audioKey,
+    coverKey,
+    artist: artistRow,
+    album: albumRow,
+    ...track
+  } = row;
+
+  const artist = mapArtist(artistRow);
+  const album: Album | null = albumRow
+    ? {
+        id: albumRow.id,
+        title: albumRow.title,
+        artistId: albumRow.artistId,
+        year: albumRow.year,
+        coverUrl: publicUrl(albumRow.coverKey),
+      }
+    : null;
 
   return {
     ...track,
+    audioUrl: publicUrl(audioKey) ?? "",
+    coverUrl: publicUrl(coverKey),
     artist,
-    genre,
-    album: track.albumId ? (albumMap.get(track.albumId) ?? null) : null,
+    album,
   };
 }
 
-/** Listeners only ever see Published tracks (M6). */
-const published = () => tracks.filter((t) => t.status === "published");
+const escapeLike = (value: string) => value.replace(/[!%_]/g, (char) => `!${char}`);
 
 export async function getGenres(): Promise<Genre[]> {
-  return genres;
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CATALOGUE_TAG);
+
+  return sql<Genre[]>`select id, name, slug from genres order by created_at, id`;
 }
 
 export async function getTrending(limit = 12): Promise<TrackView[]> {
-  return published()
-    .sort((a, b) => b.plays - a.plays)
-    .slice(0, limit)
-    .map(toView);
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CATALOGUE_TAG);
+
+  const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 12;
+  const rows = await sql<TrackRow[]>`
+    ${selectView()}
+    where t.status = 'published'
+    order by t.plays desc, t.title
+    limit ${safeLimit}
+  `;
+  return rows.map(mapTrack);
 }
 
 export async function getShelfByGenre(slug: string): Promise<TrackView[]> {
-  const genre = genres.find((g) => g.slug === slug);
-  if (!genre) return [];
-  return published()
-    .filter((t) => t.genreId === genre.id)
-    .sort((a, b) => b.plays - a.plays)
-    .map(toView);
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CATALOGUE_TAG);
+
+  const rows = await sql<TrackRow[]>`
+    ${selectView()}
+    where t.status = 'published' and g.slug = ${slug}
+    order by t.plays desc, t.title
+  `;
+  return rows.map(mapTrack);
 }
 
 export async function getTrack(id: string): Promise<TrackView | null> {
-  const track = published().find((t) => t.id === id);
-  return track ? toView(track) : null;
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CATALOGUE_TAG);
+
+  const rows = await sql<TrackRow[]>`
+    ${selectView()}
+    where t.status = 'published' and t.id = ${id}
+    limit 1
+  `;
+  return rows[0] ? mapTrack(rows[0]) : null;
 }
 
 export async function getArtist(id: string): Promise<Artist | null> {
-  return artistMap.get(id) ?? null;
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CATALOGUE_TAG);
+
+  const rows = await sql<ArtistRow[]>`
+    select id, name, bio, image_key as "imageKey", verified
+    from artists
+    where id = ${id}
+    limit 1
+  `;
+  const artist = rows[0];
+  return artist ? mapArtist(artist) : null;
 }
 
-/** One query matches title, artist and genre (S1). */
 export async function searchTracks(query: string): Promise<TrackView[]> {
-  const q = query.trim().toLowerCase();
+  const q = query.trim();
   if (!q) return [];
-  return published()
-    .map(toView)
-    .filter(
-      (t) =>
-        t.title.toLowerCase().includes(q) ||
-        t.artist.name.toLowerCase().includes(q) ||
-        t.genre.name.toLowerCase().includes(q),
-    );
+
+  const pattern = `%${escapeLike(q)}%`;
+  const rows = await sql<TrackRow[]>`
+    ${selectView()}
+    where t.status = 'published'
+      and (
+        t.title ilike ${pattern} escape '!'
+        or a.name ilike ${pattern} escape '!'
+        or g.name ilike ${pattern} escape '!'
+      )
+    order by t.plays desc, t.title
+    limit 30
+  `;
+  return rows.map(mapTrack);
 }
 
-/** Artists matching a name, only those with at least one published track. */
 export async function searchArtists(query: string): Promise<Artist[]> {
-  const q = query.trim().toLowerCase();
+  const q = query.trim();
   if (!q) return [];
-  const withSongs = new Set(published().map((t) => t.artistId));
-  return artists.filter(
-    (a) => withSongs.has(a.id) && a.name.toLowerCase().includes(q),
-  );
+
+  const rows = await sql<ArtistRow[]>`
+    select a.id, a.name, a.bio, a.image_key as "imageKey", a.verified
+    from artists a
+    where a.name ilike ${`%${escapeLike(q)}%`} escape '!'
+      and exists (
+        select 1 from tracks t
+        where t.artist_id = a.id and t.status = 'published'
+      )
+    order by a.name
+  `;
+  return rows.map(mapArtist);
 }

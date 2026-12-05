@@ -1,7 +1,8 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { updateTag } from "next/cache";
 import { removeGenre, saveGenre } from "@/lib/data/admin";
+import { CATALOGUE_TAG } from "@/lib/data/cache-tags";
 
 export type GenreFormState = {
   message?: string;
@@ -18,7 +19,7 @@ export async function saveGenreAction(
   });
   if (!res.ok) return { message: res.message };
 
-  revalidatePath("/", "layout");
+  updateTag(CATALOGUE_TAG);
   return { ok: { message: fd.get("id") ? "Genre renamed" : "Genre added" } };
 }
 
@@ -26,6 +27,6 @@ export async function deleteGenreAction(id: string) {
   const res = await removeGenre(id);
   if (!res.ok) return { ok: false as const, message: res.message };
 
-  revalidatePath("/", "layout");
+  updateTag(CATALOGUE_TAG);
   return { ok: true as const };
 }

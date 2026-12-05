@@ -86,25 +86,83 @@ async function validate(file: File, kind: Kind): Promise<{ error?: string; durat
   }
 }
 
-function uploadFile(file: File, kind: Kind, onProgress: (pct: number) => void) {
-  return new Promise<string>((resolve, reject) => {
+type UploadResult = {
+  key: string;
+  publicUrl: string;
+  contentType: string;
+  uploadUrl: string;
+};
+
+function isUploadResult(value: unknown): value is UploadResult {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "key" in value &&
+    typeof value.key === "string" &&
+    "publicUrl" in value &&
+    typeof value.publicUrl === "string" &&
+    "contentType" in value &&
+    typeof value.contentType === "string" &&
+    "uploadUrl" in value &&
+    typeof value.uploadUrl === "string"
+  );
+}
+
+function contentTypeFor(kind: Kind, ext: string) {
+  if (kind === "audio") {
+    if (ext === "mp3") return "audio/mpeg";
+    if (ext === "aac") return "audio/aac";
+    return "audio/mp4";
+  }
+  return ext === "png" ? "image/png" : "image/jpeg";
+}
+
+async function uploadFile(file: File, kind: Kind, onProgress: (pct: number) => void) {
+  const ext = extOf(file.name).replace(/^jpeg$/, "jpg");
+  const response = await fetch("/api/admin/upload/sign", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      kind,
+      ext,
+      contentType: file.type || contentTypeFor(kind, ext),
+      size: file.size,
+    }),
+  });
+
+  let signed: unknown;
+  try {
+    signed = await response.json();
+  } catch {
+    throw new Error("The upload could not be prepared. Try again.");
+  }
+  if (!response.ok || !isUploadResult(signed)) {
+    const error =
+      typeof signed === "object" &&
+      signed !== null &&
+      "error" in signed &&
+      typeof signed.error === "string"
+        ? signed.error
+        : "The upload could not be prepared. Try again.";
+    throw new Error(error);
+  }
+
+  await new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `/api/admin/upload?kind=${kind}&ext=${extOf(file.name)}`);
-    if (file.type) xhr.setRequestHeader("Content-Type", file.type);
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+    xhr.open("PUT", signed.uploadUrl);
+    xhr.setRequestHeader("Content-Type", signed.contentType);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
     };
     xhr.onload = () => {
-      let body: { url?: string; error?: string } = {};
-      try {
-        body = JSON.parse(xhr.responseText);
-      } catch {}
-      if (xhr.status >= 200 && xhr.status < 300 && body.url) resolve(body.url);
-      else reject(new Error(body.error ?? "The upload failed. Try again."));
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else reject(new Error("The upload failed. Try again."));
     };
     xhr.onerror = () => reject(new Error("The upload failed. Check your connection and try again."));
     xhr.send(file);
   });
+
+  return signed;
 }
 
 export function FileUpload({
@@ -112,6 +170,7 @@ export function FileUpload({
   label,
   name,
   initialUrl,
+  initialKey = "",
   initialDuration = 0,
   error,
   onBusyChange,
@@ -120,14 +179,16 @@ export function FileUpload({
   label: string;
   name: string;
   initialUrl: string;
+  initialKey?: string;
   initialDuration?: number;
   error?: string;
   onBusyChange: (kind: Kind, busy: boolean) => void;
 }) {
   const rules = RULES[kind];
   const [url, setUrl] = useState(initialUrl);
+  const [key, setKey] = useState(initialKey || initialUrl);
   const [duration, setDuration] = useState(initialDuration);
-  const [fileName, setFileName] = useState(initialUrl.split("/").pop() ?? "");
+  const [fileName, setFileName] = useState((initialKey || initialUrl).split("/").pop() ?? "");
   const [progress, setProgress] = useState<number | null>(null);
   const [localError, setLocalError] = useState("");
   const [canRetry, setCanRetry] = useState(false);
@@ -148,7 +209,8 @@ export function FileUpload({
     setProgress(0);
     try {
       const uploaded = await uploadFile(file, kind, setProgress);
-      setUrl(uploaded);
+      setKey(uploaded.key);
+      setUrl(uploaded.publicUrl);
       setDuration(durationRef.current);
       setFileName(file.name);
     } catch (e) {
@@ -194,6 +256,7 @@ export function FileUpload({
               type="button"
               onClick={() => {
                 setUrl("");
+                setKey("");
                 setDuration(0);
                 setFileName("");
               }}
@@ -240,7 +303,7 @@ export function FileUpload({
         </p>
       )}
 
-      <input type="hidden" name={name} value={url} />
+      <input type="hidden" name={name} value={key} />
       {kind === "audio" && <input type="hidden" name="durationSec" value={duration} />}
     </div>
   );

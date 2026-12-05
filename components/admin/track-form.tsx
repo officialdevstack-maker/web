@@ -41,7 +41,7 @@ export function TrackForm({
   genres,
   defaultDate,
 }: {
-  track?: Track;
+  track?: Track & { audioKey?: string; coverKey?: string | null };
   artists: Artist[];
   albums: Album[];
   genres: Genre[];
@@ -151,8 +151,8 @@ export function TrackForm({
         </div>
 
         <div className="space-y-6">
-          <FileUpload kind="cover" label="Cover" name="coverUrl" initialUrl={track?.coverUrl ?? ""} error={errors.cover} onBusyChange={onBusyChange} />
-          <FileUpload kind="audio" label="Audio" name="audioUrl" initialUrl={track?.audioUrl ?? ""} initialDuration={track?.durationSec ?? 0} error={errors.audio} onBusyChange={onBusyChange} />
+          <FileUpload kind="cover" label="Cover" name="coverUrl" initialUrl={track?.coverUrl ?? ""} initialKey={track?.coverKey ?? ""} error={errors.cover} onBusyChange={onBusyChange} />
+          <FileUpload kind="audio" label="Audio" name="audioUrl" initialUrl={track?.audioUrl ?? ""} initialKey={track?.audioKey ?? ""} initialDuration={track?.durationSec ?? 0} error={errors.audio} onBusyChange={onBusyChange} />
         </div>
       </div>
     </form>

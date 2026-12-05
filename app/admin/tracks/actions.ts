@@ -1,11 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { updateTag } from "next/cache";
 import { removeTrack, saveTrack, type SaveIntent } from "@/lib/data/admin";
+import { CATALOGUE_TAG } from "@/lib/data/cache-tags";
 import type { FormState } from "@/lib/track-form-state";
 
 function refresh() {
-  revalidatePath("/", "layout");
+  updateTag(CATALOGUE_TAG);
 }
 
 export async function saveTrackAction(
